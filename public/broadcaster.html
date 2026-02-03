@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>라이브 방송자</title>
+    <style>
+      body {
+        font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        margin: 24px;
+      }
+      .panel {
+        max-width: 720px;
+        border: 1px solid #e0e0e0;
+        padding: 16px;
+        border-radius: 10px;
+      }
+      video {
+        width: 100%;
+        background: #111;
+        margin-top: 12px;
+      }
+      .status {
+        margin-top: 8px;
+        color: #1b5e20;
+        font-weight: 600;
+      }
+      .camera-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-top: 12px;
+      }
+      .camera-controls select {
+        min-width: 240px;
+      }
+      .hint {
+        margin-top: 6px;
+        color: #616161;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="panel">
+      <h1>방송자 화면</h1>
+      <p>기본은 실제 카메라를 송출하며, 테스트용 가짜 카메라도 쓸 수 있습니다.</p>
+      <button id="create-room">방 만들기</button>
+      <button id="start-stream" disabled>송출 시작</button>
+      <button id="toggle-role" disabled>시청자로 전환</button>
+      <p id="room-id">방 ID: -</p>
+      <p id="status" class="status">대기 중</p>
+      <p id="role-info" class="status">역할: 방송자</p>
+      <div class="camera-controls">
+        <label for="camera-select">카메라 선택</label>
+        <select id="camera-select" disabled></select>
+        <button id="refresh-cameras" type="button">카메라 목록 새로고침</button>
+      </div>
+      <p id="camera-hint" class="hint">외부 카메라는 목록에 표시됩니다.</p>
+      <video id="local-video" autoplay muted playsinline></video>
+
+      <div id="chat-container" style="margin-top: 20px; display: none">
+        <h3>채팅</h3>
+        <div
+          id="chat-messages"
+          style="
+            border: 1px solid #e0e0e0;
+            height: 200px;
+            overflow-y: auto;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #f5f5f5;
+          "
+        ></div>
+        <div style="display: flex; gap: 10px">
+          <input
+            id="chat-input"
+            type="text"
+            placeholder="메시지 입력..."
+            style="flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px"
+          />
+          <button
+            id="send-message"
+            style="
+              padding: 8px 16px;
+              background-color: #4caf50;
+              color: white;
+              border: none;
+              border-radius: 4px;
+              cursor: pointer;
+            "
+          >
+            전송
+          </button>
+        </div>
+        <div id="typing-indicator" style="color: #666; font-style: italic; height: 20px"></div>
+      </div>
+    </div>
+    <script type="module">
+      function setStatus(text, isError = false) {
+        const statusEl = document.getElementById("status");
+        if (!statusEl) return;
+        statusEl.textContent = text;
+        statusEl.style.color = isError ? "#b71c1c" : "#1b5e20";
+      }
+
+      // Add error handling for module loading
+      window.addEventListener(
+        "error",
+        (event) => {
+          console.error("Global error:", event.error);
+        },
+        true,
+      );
+
+      window.addEventListener("unhandledrejection", (event) => {
+        console.error("Unhandled promise rejection:", event.reason);
+      });
+
+      console.log("🔧 Starting module loading...");
+
+      // Load the streaming module
+      import("/streaming.js")
+        .then((streamingModule) => {
+          console.log("✅ Streaming module loaded successfully:", Object.keys(streamingModule));
+
+          // Make functions available globally for the event listeners
+          window.createBroadcaster = streamingModule.createBroadcaster;
+          window.connectWebSocket = streamingModule.connectWebSocket;
+          window.createCameraStream = streamingModule.createCameraStream;
+          window.createFakeCameraStream = streamingModule.createFakeCameraStream;
+          window.listVideoInputDevices = streamingModule.listVideoInputDevices;
+          window.requestCameraPermission = streamingModule.requestCameraPermission;
+          window.stopMediaStream = streamingModule.stopMediaStream;
+
+          console.log("✅ Functions made available globally");
+          console.log("🔧 createBroadcaster type:", typeof window.createBroadcaster);
+          console.log("🔧 connectWebSocket type:", typeof window.connectWebSocket);
+
+          // Initialize the page after module is loaded
+          initializePage();
+        })
+        .catch((error) => {
+          console.error("❌ Failed to import streaming module:", error);
+          setStatus("모듈 로딩 실패", true);
+        });
+
+      // Initialize page function
+      function initializePage() {
+        console.log("🔧 Initializing page...");
+        console.log("🔧 Available functions in initializePage:", {
+          createBroadcaster: typeof createBroadcaster,
+          connectWebSocket: typeof connectWebSocket,
+          createFakeCameraStream: typeof createFakeCameraStream,
+          listVideoInputDevices: typeof listVideoInputDevices,
+          requestCameraPermission: typeof requestCameraPermission,
+          stopMediaStream: typeof stopMediaStream,
+        });
+
+        const createRoomButton = document.getElementById("create-room");
+        const startStreamButton = document.getElementById("start-stream");
+        const toggleRoleButton = document.getElementById("toggle-role");
+        const statusEl = document.getElementById("status");
+        const roomIdEl = document.getElementById("room-id");
+        const roleInfoEl = document.getElementById("role-info");
+        const localVideo = document.getElementById("local-video");
+        const cameraSelect = document.getElementById("camera-select");
+        const refreshCamerasButton = document.getElementById("refresh-cameras");
+        const cameraHint = document.getElementById("camera-hint");
+        const isFakeCameraMode =
+          new URLSearchParams(window.location.search).get("camera") === "fake";
+        const defaultCameraHint = "외부 카메라는 목록에 표시됩니다.";
+        let selectedDeviceId = "";
+        let deviceChangeTimer = null;
+
+        const state = {
+          ws: null,
+          roomId: null,
+          peerConnection: null,
+          broadcaster: null,
+          localStream: null,
+          currentRole: "broadcaster",
+        };
+
+        function setupChat() {
+          const chatContainer = document.getElementById("chat-container");
+          const chatMessages = document.getElementById("chat-messages");
+          const chatInput = document.getElementById("chat-input");
+          const sendButton = document.getElementById("send-message");
+          const typingIndicator = document.getElementById("typing-indicator");
+
+          if (!chatContainer || !chatMessages || !chatInput || !sendButton || !typingIndicator) {
+            console.warn("Chat elements not found");
+            return;
+          }
+
+          const chatState = {
+            isTyping: false,
+            typingTimer: null,
+          };
+
+          function addChatMessage(message) {
+            const messageEl = document.createElement("div");
+            messageEl.style.marginBottom = "8px";
+
+            const infoEl = document.createElement("div");
+            infoEl.style.fontSize = "0.8rem";
+            infoEl.style.color = message.role === "broadcaster" ? "#ff5722" : "#666";
+            infoEl.textContent = `${message.userName} (${message.role}) - ${new Date(message.timestamp).toLocaleTimeString()}`;
+
+            const contentEl = document.createElement("div");
+            contentEl.style.backgroundColor =
+              message.role === "broadcaster" ? "#fff3e0" : "#ffffff";
+            contentEl.style.padding = "4px 8px";
+            contentEl.style.borderRadius = "4px";
+            contentEl.style.marginTop = "2px";
+            contentEl.textContent = message.content;
+
+            messageEl.appendChild(infoEl);
+            messageEl.appendChild(contentEl);
+            chatMessages.appendChild(messageEl);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+          }
+
+          function showTypingIndicator(userName) {
+            typingIndicator.textContent = `${userName}가 입력 중...`;
+            chatState.isTyping = true;
+
+            if (chatState.typingTimer) {
+              clearTimeout(chatState.typingTimer);
+            }
+
+            chatState.typingTimer = setTimeout(() => {
+              typingIndicator.textContent = "";
+              chatState.isTyping = false;
+            }, 5000);
+          }
+
+          function sendChatMessage() {
+            const content = chatInput.value.trim();
+            if (!content || !state.ws) return;
+
+            if (state.ws.readyState === WebSocket.OPEN) {
+              state.ws.send(
+                JSON.stringify({
+                  type: "chat-message",
+                  userId: state.roomId,
+                  roomId: state.roomId,
+                  payload: {
+                    content: content,
+                    userName: state.roomId
+                      ? (state.currentRole === "broadcaster" ? "방송자_" : "시청자_") +
+                        state.roomId.substring(0, 8)
+                      : state.currentRole,
+                    role: state.currentRole,
+                  },
+                }),
+              );
+
+              chatInput.value = "";
+            }
+          }
+
+          function sendTypingIndicator(isTyping) {
+            if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+
+            state.ws.send(
+              JSON.stringify({
+                type: "chat-typing",
+                userId: state.roomId,
+                roomId: state.roomId,
+                payload: {
+                  isTyping: isTyping,
+                  userName: state.roomId
+                    ? (state.currentRole === "broadcaster" ? "방송자_" : "시청자_") +
+                      state.roomId.substring(0, 8)
+                    : state.currentRole,
+                },
+              }),
+            );
+          }
+
+          // Chat event listeners
+          sendButton.addEventListener("click", sendChatMessage);
+
+          chatInput.addEventListener("keypress", (e) => {
+            if (e.key === "Enter") {
+              sendChatMessage();
+            }
+          });
+
+          chatInput.addEventListener("input", () => {
+            if (chatInput.value.length > 0 && !chatState.isTyping) {
+              sendTypingIndicator(true);
+            } else if (chatInput.value.length === 0 && chatState.isTyping) {
+              sendTypingIndicator(false);
+            }
+          });
+
+          // WebSocket message handlers
+          if (state.ws) {
+            state.ws.addEventListener("message", (event) => {
+              try {
+                const message = JSON.parse(event.data);
+
+                switch (message.type) {
+                  case "chat-message":
+                    addChatMessage(message.payload);
+                    break;
+                  case "chat-typing":
+                    if (message.payload.isTyping) {
+                      showTypingIndicator(message.payload.userName);
+                    } else {
+                      typingIndicator.textContent = "";
+                    }
+                    break;
+                  case "broadcaster-role-approved":
+                    console.log("✅ Role change approved:", message.payload);
+                    state.broadcaster.role = message.payload.role;
+                    updateRoleDisplay();
+                    setStatus(
+                      `역할이 ${message.payload.role === "broadcaster" ? "방송자" : "시청자"}로 변경됨`,
+                    );
+                    break;
+                  case "broadcaster-role-denied":
+                    console.error("❌ Role change denied:", message.payload);
+                    setStatus(`역할 변경 실패: ${message.payload.error}`, true);
+                    break;
+                  case "broadcaster-role-changed":
+                    console.log("🔄 Role changed in room:", message.payload);
+                    // Update other users' role display if needed
+                    break;
+                }
+              } catch (error) {
+                console.error("Error parsing WebSocket message:", error);
+              }
+            });
+          }
+        }
+
+        // Set up event listeners
+        createRoomButton.addEventListener("click", async () => {
+          console.log("🏠 Create room button clicked");
+          console.log("🔧 Available functions:", {
+            connectWebSocket: typeof connectWebSocket,
+            createBroadcaster: typeof createBroadcaster,
+            createFakeCameraStream: typeof createFakeCameraStream,
+            listVideoInputDevices: typeof listVideoInputDevices,
+            requestCameraPermission: typeof requestCameraPermission,
+            stopMediaStream: typeof stopMediaStream,
+          });
+
+          try {
+            setStatus("방 생성 중...");
+
+            // Check if we have the required functions
+            if (typeof connectWebSocket !== "function") {
+              throw new Error("connectWebSocket function not available");
+            }
+            if (typeof createBroadcaster !== "function") {
+              throw new Error("createBroadcaster function not available");
+            }
+
+            // Connect WebSocket
+            setStatus("WebSocket 연결 중...");
+            console.log("🔌 Connecting to WebSocket...");
+            const ws = await connectWebSocket();
+            console.log("✅ WebSocket connected:", ws);
+            state.ws = ws;
+
+            // Create broadcaster
+            setStatus("방송자 생성 중...");
+            console.log("🎥 Creating broadcaster...");
+            state.broadcaster = createBroadcaster(ws);
+            state.broadcaster.role = "broadcaster"; // Set initial role
+            state.currentRole = "broadcaster";
+            console.log("✅ Broadcaster created:", state.broadcaster);
+
+            // Create room
+            setStatus("방 생성 중...");
+            console.log("🏠 Creating room...");
+            const roomId = await state.broadcaster.createRoom();
+            console.log("✅ Room created with ID:", roomId);
+            state.roomId = roomId;
+
+            // Update UI
+            roomIdEl.textContent = `방 ID: ${roomId}`;
+            createRoomButton.textContent = "방 생성됨";
+            createRoomButton.disabled = true;
+            startStreamButton.disabled = false;
+            toggleRoleButton.disabled = false;
+            updateRoleDisplay();
+
+            // Show chat container
+            const chatContainer = document.getElementById("chat-container");
+            if (chatContainer) {
+              chatContainer.style.display = "block";
+            }
+
+            setupChat();
+
+            setStatus("방 생성 성공!");
+          } catch (error) {
+            console.error("❌ Failed to create room:", error);
+            setStatus(`방 생성 실패: ${error.message}`, true);
+          }
+        });
+
+        startStreamButton.addEventListener("click", async () => {
+          console.log("🚀 Start stream button clicked");
+          console.log("🔧 Button event listener triggered");
+          try {
+            setStatus("송출 준비 중...");
+
+            // Set up camera stream
+            setStatus("카메라 설정 중...");
+            console.log("📹 Camera mode:", isFakeCameraMode ? "fake" : "real");
+            console.log("📹 Selected deviceId:", selectedDeviceId || "(auto)");
+
+            let stream;
+            if (isFakeCameraMode) {
+              if (typeof createFakeCameraStream !== "function") {
+                throw new Error("createFakeCameraStream function not available");
+              }
+              console.log("🎭 About to call setupFakeCameraStream...");
+              console.log("🎭 broadcaster object before call:", state.broadcaster);
+              console.log("🎭 broadcaster.localStream before call:", state.broadcaster.localStream);
+              stream = await state.broadcaster.setupFakeCameraStream();
+              console.log("🎭 setupFakeCameraStream returned:", !!stream);
+              console.log("🎭 broadcaster object after call:", state.broadcaster);
+              console.log("🎭 broadcaster.localStream after call:", state.broadcaster.localStream);
+              console.log("🎭 setupFakeCameraStream completed successfully");
+            } else {
+              if (!navigator.mediaDevices?.getUserMedia) {
+                throw new Error("Camera access not supported");
+              }
+              console.log("📹 About to call setupCameraStream...");
+              stream = await state.broadcaster.setupCameraStream(selectedDeviceId || undefined);
+              console.log("📹 setupCameraStream returned:", !!stream);
+            }
+
+            // Set up video element
+            if (localVideo) {
+              console.log("📹 Setting up video element...");
+              console.log("📹 localVideo element:", localVideo);
+              console.log("📹 localStream:", state.broadcaster.localStream);
+              try {
+                localVideo.srcObject = state.broadcaster.localStream;
+                console.log("📹 srcObject set, calling play()...");
+                await localVideo.play();
+                console.log("📹 Video element setup completed");
+              } catch (videoError) {
+                console.error("❌ Video element setup failed:", videoError);
+                throw new Error(`Failed to play video: ${videoError.message}`);
+              }
+            } else {
+              console.warn("⚠️ localVideo element not found");
+            }
+
+            // Start broadcasting
+            setStatus("송출 시작 중...");
+            console.log("🚀 About to call startBroadcast()...");
+            console.log("🏠 Current broadcaster state:", {
+              roomId: state.broadcaster.currentRoomId,
+              localStream: !!state.broadcaster.localStream,
+              ws: !!state.broadcaster.ws,
+            });
+            await state.broadcaster.startBroadcast();
+            console.log("🚀 startBroadcast() completed successfully");
+
+            setStatus("송출 시작됨!");
+            startStreamButton.textContent = "송출 중";
+            startStreamButton.disabled = true;
+          } catch (error) {
+            console.error("❌ Failed to start stream:", error);
+            setStatus(`송출 시작 실패: ${error.message}`, true);
+          }
+        });
+
+        // Role switching functionality
+        toggleRoleButton.addEventListener("click", async () => {
+          console.log("🔄 Role toggle button clicked");
+          try {
+            if (!state.ws || !state.roomId) {
+              throw new Error("WebSocket or room not initialized");
+            }
+
+            setStatus("역할 변경 중...");
+
+            // Determine the requested role based on current state
+            const requestedRole =
+              state.broadcaster?.role === "broadcaster" ? "viewer" : "broadcaster";
+
+            // Send role change request
+            state.ws.send(
+              JSON.stringify({
+                type: "request-broadcaster-role",
+                userId: state.roomId,
+                roomId: state.roomId,
+                payload: {
+                  requestedRole: requestedRole,
+                },
+              }),
+            );
+
+            setStatus(`${requestedRole === "broadcaster" ? "방송자" : "시청자"}로 전환 요청함`);
+          } catch (error) {
+            console.error("❌ Failed to toggle role:", error);
+            setStatus(`역할 변경 실패: ${error.message}`, true);
+          }
+        });
+
+        function updateRoleDisplay() {
+          const currentRole = state.broadcaster?.role || "broadcaster";
+          roleInfoEl.textContent = `역할: ${currentRole === "broadcaster" ? "방송자" : "시청자"}`;
+          toggleRoleButton.textContent =
+            currentRole === "broadcaster" ? "시청자로 전환" : "방송자로 전환";
+
+          // Show/hide camera controls based on role
+          const cameraControls = document.querySelector(".camera-controls");
+          if (cameraControls) {
+            cameraControls.style.display = currentRole === "broadcaster" ? "flex" : "none";
+          }
+
+          // Show/hide video based on role
+          if (localVideo) {
+            localVideo.style.display = currentRole === "broadcaster" ? "block" : "none";
+          }
+        }
+
+        // Camera functionality
+        async function loadCameraDevices({ silent = false, reason } = {}) {
+          if (isFakeCameraMode) {
+            setCameraPlaceholder("가짜 카메라 모드");
+            refreshCamerasButton.disabled = true;
+            return;
+          }
+
+          try {
+            if (!silent) {
+              setStatus("카메라 권한 확인 중...");
+            }
+            await requestCameraPermission();
+            const devices = await listVideoInputDevices();
+            updateCameraOptions(devices);
+            if (!silent) {
+              setStatus(
+                devices.length > 0 ? "카메라 목록 준비 완료." : "카메라를 찾지 못했습니다.",
+              );
+            }
+            if (reason === "devicechange") {
+              setCameraHint("카메라 변경 감지됨. 목록을 갱신했습니다.");
+            } else {
+              setCameraHint(defaultCameraHint);
+            }
+          } catch (error) {
+            if (!silent) {
+              setStatus("카메라 목록 불러오기 실패", true);
+            }
+            setCameraHint("카메라 목록을 불러오지 못했습니다.", true);
+            console.error("카메라 목록 불러오기 실패:", error);
+          }
+        }
+
+        function setCameraHint(text, isError = false) {
+          cameraHint.textContent = text;
+          cameraHint.style.color = isError ? "#b71c1c" : "#616161";
+        }
+
+        function setCameraPlaceholder(text) {
+          cameraSelect.innerHTML = "";
+          const option = document.createElement("option");
+          option.value = "";
+          option.textContent = text;
+          cameraSelect.append(option);
+          cameraSelect.disabled = true;
+        }
+
+        function updateCameraOptions(devices) {
+          cameraSelect.innerHTML = "";
+          if (devices.length === 0) {
+            setCameraPlaceholder("사용 가능한 카메라 없음");
+            return;
+          }
+
+          const autoOption = document.createElement("option");
+          autoOption.value = "";
+          autoOption.textContent = "자동 선택";
+          cameraSelect.append(autoOption);
+
+          devices.forEach((device, index) => {
+            const option = document.createElement("option");
+            option.value = device.deviceId;
+            option.textContent = device.label || `카메라 ${index + 1}`;
+            cameraSelect.append(option);
+          });
+          cameraSelect.disabled = false;
+          if (selectedDeviceId) {
+            cameraSelect.value = selectedDeviceId;
+            if (cameraSelect.value !== selectedDeviceId) {
+              selectedDeviceId = "";
+              cameraSelect.value = "";
+            }
+          }
+        }
+
+        // Initialize camera if not in fake mode
+        if (!isFakeCameraMode) {
+          setCameraHint(defaultCameraHint);
+          setCameraPlaceholder("카메라 목록을 불러오세요");
+          refreshCamerasButton.addEventListener("click", loadCameraDevices);
+
+          cameraSelect.addEventListener("change", () => {
+            selectedDeviceId = cameraSelect.value;
+          });
+
+          if (navigator.mediaDevices?.addEventListener) {
+            navigator.mediaDevices.addEventListener("devicechange", () => {
+              if (deviceChangeTimer) {
+                window.clearTimeout(deviceChangeTimer);
+              }
+              deviceChangeTimer = window.setTimeout(() => {
+                loadCameraDevices({ silent: true, reason: "devicechange" });
+              }, 300);
+            });
+          }
+        } else {
+          setCameraHint("현재 테스트용 가짜 카메라 모드입니다.");
+          setCameraPlaceholder("가짜 카메라 모드");
+          refreshCamerasButton.disabled = true;
+        }
+
+        // Set initial status
+        setStatus("대기 중");
+
+        // Setup chat functionality
+        // NOTE: chat WebSocket handlers require state.ws, so we initialize chat after room creation.
+      }
+    </script>
+  </body>
+</html>

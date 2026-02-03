@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Debug Module Loading</title>
+  </head>
+  <body>
+    <h1>Module Loading Test</h1>
+    <div id="status">Loading...</div>
+    <div id="functions"></div>
+
+    <script type="module">
+      console.log("🔧 Starting module loading test...");
+
+      const statusEl = document.getElementById("status");
+      const functionsEl = document.getElementById("functions");
+
+      statusEl.textContent = "Importing streaming module...";
+
+      import("/streaming.js")
+        .then((streamingModule) => {
+          console.log("✅ Streaming module loaded successfully:", Object.keys(streamingModule));
+          statusEl.textContent = "Module loaded successfully!";
+
+          // List available functions
+          let functionsList = "<h2>Available Functions:</h2><ul>";
+          for (const [key, value] of Object.entries(streamingModule)) {
+            functionsList += `<li><strong>${key}:</strong> ${typeof value}</li>`;
+          }
+          functionsList += "</ul>";
+          functionsEl.innerHTML = functionsList;
+
+          // Make functions available globally
+          window.createBroadcaster = streamingModule.createBroadcaster;
+          window.connectWebSocket = streamingModule.connectWebSocket;
+          window.createCameraStream = streamingModule.createCameraStream;
+          window.createFakeCameraStream = streamingModule.createFakeCameraStream;
+          window.listVideoInputDevices = streamingModule.listVideoInputDevices;
+          window.requestCameraPermission = streamingModule.requestCameraPermission;
+          window.stopMediaStream = streamingModule.stopMediaStream;
+
+          console.log("✅ Functions made available globally");
+          console.log("🔧 createBroadcaster type:", typeof window.createBroadcaster);
+          console.log("🔧 connectWebSocket type:", typeof window.connectWebSocket);
+
+          statusEl.innerHTML += "<br/>✅ Functions available globally!";
+        })
+        .catch((error) => {
+          console.error("❌ Failed to import streaming module:", error);
+          statusEl.textContent = "❌ Failed to load module: " + error.message;
+        });
+    </script>
+  </body>
+</html>

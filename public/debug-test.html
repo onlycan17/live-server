@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WebSocket Debug Test</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+      }
+      .log {
+        background: #f5f5f5;
+        padding: 10px;
+        margin: 10px 0;
+        border-radius: 5px;
+        font-family: monospace;
+      }
+      .error {
+        background: #ffebee;
+        color: #c62828;
+      }
+      .success {
+        background: #e8f5e8;
+        color: #2e7d32;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>WebSocket Debug Test</h1>
+    <button onclick="testConnection()">Test WebSocket Connection</button>
+    <button onclick="testCreateRoom()">Test Create Room</button>
+    <div id="logs"></div>
+
+    <script>
+      function log(message, type = "info") {
+        const logDiv = document.getElementById("logs");
+        const logEntry = document.createElement("div");
+        logEntry.className = `log ${type}`;
+        logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+        logDiv.appendChild(logEntry);
+        console.log(message);
+      }
+
+      function testConnection() {
+        log("Testing WebSocket connection...", "info");
+
+        try {
+          const ws = new WebSocket(`ws://${window.location.host}/ws`);
+
+          ws.onopen = () => {
+            log("✅ WebSocket connection established!", "success");
+            log(`WebSocket readyState: ${ws.readyState}`, "info");
+            ws.close();
+          };
+
+          ws.onmessage = (event) => {
+            log(`📨 Received message: ${event.data}`, "success");
+            try {
+              const data = JSON.parse(event.data);
+              log(`📨 Parsed data: ${JSON.stringify(data, null, 2)}`, "info");
+            } catch (e) {
+              log("Failed to parse message as JSON", "error");
+            }
+          };
+
+          ws.onerror = (error) => {
+            log(`❌ WebSocket error: ${error.message}`, "error");
+          };
+
+          ws.onclose = () => {
+            log("🔌 WebSocket connection closed", "info");
+          };
+
+          // Timeout if connection fails
+          setTimeout(() => {
+            if (ws.readyState !== WebSocket.OPEN) {
+              log("❌ WebSocket connection timeout", "error");
+            }
+          }, 5000);
+        } catch (error) {
+          log(`❌ Failed to create WebSocket: ${error.message}`, "error");
+        }
+      }
+
+      function testCreateRoom() {
+        log("Testing room creation...", "info");
+
+        try {
+          const ws = new WebSocket(`ws://${window.location.host}/ws`);
+
+          ws.onopen = () => {
+            log("✅ WebSocket connected, sending create-room...", "success");
+
+            const message = {
+              type: "create-room",
+              userId: "debug_user_" + Date.now(),
+              payload: {
+                name: "Debug Test Room",
+              },
+            };
+
+            log(`Sending message: ${JSON.stringify(message)}`, "info");
+            ws.send(JSON.stringify(message));
+          };
+
+          ws.onmessage = (event) => {
+            log(`📨 Received message: ${event.data}`, "success");
+            try {
+              const data = JSON.parse(event.data);
+              log(`📨 Parsed data: ${JSON.stringify(data, null, 2)}`, "info");
+
+              if (data.type === "room-created") {
+                log("✅ Room creation successful!", "success");
+              }
+            } catch (e) {
+              log("Failed to parse message as JSON", "error");
+            }
+          };
+
+          ws.onerror = (error) => {
+            log(`❌ WebSocket error: ${error.message}`, "error");
+          };
+
+          ws.onclose = () => {
+            log("🔌 WebSocket connection closed", "info");
+          };
+        } catch (error) {
+          log(`❌ Failed to create WebSocket: ${error.message}`, "error");
+        }
+      }
+    </script>
+  </body>
+</html>

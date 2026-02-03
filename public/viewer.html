@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>라이브 시청자</title>
+    <style>
+      body {
+        font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        margin: 24px;
+      }
+      .panel {
+        max-width: 720px;
+        border: 1px solid #e0e0e0;
+        padding: 16px;
+        border-radius: 10px;
+      }
+      video {
+        width: 100%;
+        background: #111;
+        margin-top: 12px;
+      }
+      .status {
+        margin-top: 8px;
+        color: #1b5e20;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="panel">
+      <h1>시청자 화면</h1>
+      <p>방 ID를 입력해 방송자 영상 수신을 확인합니다.</p>
+      <input id="room-id" placeholder="방 ID 입력" />
+      <button id="join-room">입장</button>
+      <button id="toggle-role" disabled>방송자로 전환</button>
+      <p id="status" class="status">대기 중</p>
+      <p id="role-info" class="status">역할: 시청자</p>
+      <div id="stream-selection" style="margin-top: 12px; display: none">
+        <label for="stream-select">스트림 선택:</label>
+        <select id="stream-select" disabled>
+          <option value="">방송자 선택</option>
+        </select>
+      </div>
+      <video id="remote-video" autoplay muted playsinline></video>
+
+      <div id="chat-container" style="margin-top: 20px; display: none">
+        <h3>채팅</h3>
+        <div
+          id="chat-messages"
+          style="
+            border: 1px solid #e0e0e0;
+            height: 200px;
+            overflow-y: auto;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #f5f5f5;
+          "
+        ></div>
+        <div style="display: flex; gap: 10px">
+          <input
+            id="chat-input"
+            type="text"
+            placeholder="메시지 입력..."
+            style="flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px"
+          />
+          <button
+            id="send-message"
+            style="
+              padding: 8px 16px;
+              background-color: #4caf50;
+              color: white;
+              border: none;
+              border-radius: 4px;
+              cursor: pointer;
+            "
+          >
+            전송
+          </button>
+        </div>
+        <div id="typing-indicator" style="color: #666; font-style: italic; height: 20px"></div>
+      </div>
+    </div>
+    <script type="module" src="/streaming.js"></script>
+    <script type="module">
+      import { connectWebSocket, createViewer } from "/streaming.js";
+
+      const joinRoomButton = document.getElementById("join-room");
+      const toggleRoleButton = document.getElementById("toggle-role");
+      const statusEl = document.getElementById("status");
+      const roomIdInput = document.getElementById("room-id");
+      const roleInfoEl = document.getElementById("role-info");
+      const remoteVideo = document.getElementById("remote-video");
+      const streamSelect = document.getElementById("stream-select");
+      const streamSelectionContainer = document.getElementById("stream-selection");
+      const chatContainer = document.getElementById("chat-container");
+      const chatMessages = document.getElementById("chat-messages");
+      const chatInput = document.getElementById("chat-input");
+      const sendButton = document.getElementById("send-message");
+      const typingIndicator = document.getElementById("typing-indicator");
+
+      const state = {
+        ws: null,
+        viewer: null,
+        userId: null,
+        currentRole: "viewer",
+        availableStreams: [],
+        selectedProducers: [],
+        isTyping: false,
+        typingTimer: null,
+      };
+
+      // Generate a simple user ID
+      state.userId = "viewer_" + Math.random().toString(36).substr(2, 9);
+
+      async function setStatus(text, isError = false) {
+        statusEl.textContent = text;
+        statusEl.style.color = isError ? "#b71c1c" : "#1b5e20";
+      }
+
+      function addChatMessage(message) {
+        const messageEl = document.createElement("div");
+        messageEl.style.marginBottom = "8px";
+
+        const infoEl = document.createElement("div");
+        infoEl.style.fontSize = "0.8rem";
+        infoEl.style.color = message.role === "broadcaster" ? "#ff5722" : "#666";
+        infoEl.textContent = `${message.userName} (${message.role}) - ${new Date(message.timestamp).toLocaleTimeString()}`;
+
+        const contentEl = document.createElement("div");
+        contentEl.style.backgroundColor = message.role === "broadcaster" ? "#fff3e0" : "#ffffff";
+        contentEl.style.padding = "4px 8px";
+        contentEl.style.borderRadius = "4px";
+        contentEl.style.marginTop = "2px";
+        contentEl.textContent = message.content;
+
+        messageEl.appendChild(infoEl);
+        messageEl.appendChild(contentEl);
+        chatMessages.appendChild(messageEl);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function showTypingIndicator(userName) {
+        typingIndicator.textContent = `${userName}가 입력 중...`;
+        state.isTyping = true;
+
+        if (state.typingTimer) {
+          clearTimeout(state.typingTimer);
+        }
+
+        state.typingTimer = setTimeout(() => {
+          typingIndicator.textContent = "";
+          state.isTyping = false;
+        }, 5000);
+      }
+
+      function sendChatMessage() {
+        const content = chatInput.value.trim();
+        if (!content) return;
+
+        if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+          state.ws.send(
+            JSON.stringify({
+              type: "chat-message",
+              userId: state.userId,
+              roomId: state.viewer?.roomId,
+              payload: {
+                content: content,
+                userName: state.currentRole === "broadcaster" ? "방송자" : "시청자",
+                role: state.currentRole,
+              },
+            }),
+          );
+
+          chatInput.value = "";
+        }
+      }
+
+      function sendTypingIndicator(isTyping) {
+        if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+          state.ws.send(
+            JSON.stringify({
+              type: "chat-typing",
+              userId: state.userId,
+              roomId: state.viewer?.roomId,
+              payload: {
+                isTyping: isTyping,
+                userName: state.currentRole === "broadcaster" ? "방송자" : "시청자",
+              },
+            }),
+          );
+        }
+      }
+
+      // Chat event listeners
+      sendButton.addEventListener("click", sendChatMessage);
+
+      chatInput.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") {
+          sendChatMessage();
+        }
+      });
+
+      chatInput.addEventListener("input", () => {
+        if (chatInput.value.length > 0 && !state.isTyping) {
+          sendTypingIndicator(true);
+        } else if (chatInput.value.length === 0 && state.isTyping) {
+          sendTypingIndicator(false);
+        }
+      });
+
+      joinRoomButton.addEventListener("click", async () => {
+        const roomId = roomIdInput.value.trim();
+        if (!roomId) {
+          setStatus("방 ID를 입력하세요.", true);
+          return;
+        }
+
+        try {
+          setStatus("웹소켓 연결 중...");
+          state.ws = await connectWebSocket();
+
+          // Set up WebSocket message handlers for chat
+          state.ws.addEventListener("message", (event) => {
+            try {
+              const message = JSON.parse(event.data);
+
+              switch (message.type) {
+                case "chat-message":
+                  addChatMessage(message.payload);
+                  break;
+                case "chat-typing":
+                  if (message.payload.isTyping) {
+                    showTypingIndicator(message.payload.userName);
+                  } else {
+                    typingIndicator.textContent = "";
+                  }
+                  break;
+                case "broadcaster-role-approved":
+                  console.log("✅ Role change approved:", message.payload);
+                  state.currentRole = message.payload.role;
+                  updateRoleDisplay();
+                  setStatus(
+                    `역할이 ${message.payload.role === "broadcaster" ? "방송자" : "시청자"}로 변경됨`,
+                  );
+                  break;
+                case "broadcaster-role-denied":
+                  console.error("❌ Role change denied:", message.payload);
+                  setStatus(`역할 변경 실패: ${message.payload.error}`, true);
+                  break;
+                case "broadcaster-role-changed":
+                  console.log("🔄 Role changed in room:", message.payload);
+                  // Update other users' role display if needed
+                  break;
+                case "stream-selected":
+                  console.log("📺 Stream selection updated:", message.payload);
+                  // Update UI based on stream selection
+                  break;
+                case "user-joined":
+                  console.log("👥 User joined:", message.payload);
+                  // Update broadcaster list if needed
+                  break;
+                case "user-left":
+                  console.log("👋 User left:", message.payload);
+                  // Update broadcaster list if needed
+                  break;
+              }
+            } catch (error) {
+              console.error("Error parsing WebSocket message:", error);
+            }
+          });
+
+          state.viewer = createViewer(state.ws, {
+            onStream: async (stream) => {
+              remoteVideo.autoplay = true;
+              remoteVideo.muted = true;
+              remoteVideo.playsInline = true;
+              remoteVideo.srcObject = stream;
+
+              // 메타데이터가 준비되기 전에 play()를 호출하면 재생이 지연/실패할 수 있어 대기합니다.
+              await new Promise((resolve) => {
+                if (remoteVideo.readyState >= 1) {
+                  resolve();
+                  return;
+                }
+                remoteVideo.addEventListener("loadedmetadata", () => resolve(), { once: true });
+              });
+
+              try {
+                await remoteVideo.play();
+                setStatus("수신 완료! 영상이 도착했습니다.");
+              } catch (error) {
+                console.warn("Video playback blocked:", error);
+                setStatus(
+                  "영상이 도착했지만 자동 재생이 차단되었습니다. 화면을 클릭해 재생하세요.",
+                  true,
+                );
+              }
+            },
+          });
+
+          await state.viewer.joinRoom(roomId);
+          setStatus("방 입장 완료. 영상 수신 대기 중.");
+
+          // Show chat container
+          chatContainer.style.display = "block";
+
+          // Enable role switching
+          toggleRoleButton.disabled = false;
+        } catch (error) {
+          setStatus("입장 실패", true);
+          console.error(error);
+        }
+      });
+
+      // Role switching functionality
+      toggleRoleButton.addEventListener("click", async () => {
+        console.log("🔄 Role toggle button clicked");
+        try {
+          if (!state.ws || !state.viewer?.roomId) {
+            throw new Error("WebSocket or room not initialized");
+          }
+
+          setStatus("역할 변경 중...");
+
+          // Determine the requested role based on current state
+          const requestedRole = state.currentRole === "broadcaster" ? "viewer" : "broadcaster";
+
+          // Send role change request
+          state.ws.send(
+            JSON.stringify({
+              type: "request-broadcaster-role",
+              userId: state.userId,
+              roomId: state.viewer.roomId,
+              payload: {
+                requestedRole: requestedRole,
+              },
+            }),
+          );
+
+          setStatus(`${requestedRole === "broadcaster" ? "방송자" : "시청자"}로 전환 요청함`);
+        } catch (error) {
+          console.error("❌ Failed to toggle role:", error);
+          setStatus(`역할 변경 실패: ${error.message}`, true);
+        }
+      });
+
+      function updateRoleDisplay() {
+        const currentRole = state.currentRole;
+        roleInfoEl.textContent = `역할: ${currentRole === "broadcaster" ? "방송자" : "시청자"}`;
+        toggleRoleButton.textContent =
+          currentRole === "broadcaster" ? "시청자로 전환" : "방송자로 전환";
+
+        // Show/hide stream selection based on role
+        if (streamSelectionContainer) {
+          streamSelectionContainer.style.display = currentRole === "viewer" ? "block" : "none";
+        }
+
+        // Show/hide video based on role
+        if (remoteVideo) {
+          remoteVideo.style.display = currentRole === "viewer" ? "block" : "none";
+        }
+      }
+
+      function updateStreamSelection(broadcasters) {
+        if (!streamSelect || state.currentRole !== "viewer") return;
+
+        streamSelect.innerHTML = '<option value="">방송자 선택</option>';
+        state.availableStreams = [];
+
+        broadcasters.forEach((broadcaster, index) => {
+          const option = document.createElement("option");
+          option.value = broadcaster.userId;
+          option.textContent = `${broadcaster.name} (${broadcaster.role})`;
+          streamSelect.append(option);
+          state.availableStreams.push(broadcaster.userId);
+        });
+
+        streamSelect.disabled = broadcasters.length === 0;
+      }
+
+      // Stream selection event listener
+      if (streamSelect) {
+        streamSelect.addEventListener("change", () => {
+          const selectedUserId = streamSelect.value;
+          if (selectedUserId && state.ws && state.viewer?.roomId) {
+            console.log("📺 Stream selected:", selectedUserId);
+
+            // Send stream selection to server
+            state.ws.send(
+              JSON.stringify({
+                type: "stream-selected",
+                userId: state.userId,
+                roomId: state.viewer.roomId,
+                payload: {
+                  selectedProducers: [selectedUserId],
+                },
+              }),
+            );
+          }
+        });
+      }
+    </script>
+  </body>
+</html>
