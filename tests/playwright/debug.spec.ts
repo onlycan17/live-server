@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test("debug module loading", async ({ browser }) => {
   const page = await browser.newPage();
-  const baseUrl = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+  const baseUrl = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3001";
 
   await page.goto(`${baseUrl}/debug.html`);
 

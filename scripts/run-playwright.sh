@@ -13,7 +13,7 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 HOST="${HOST:-127.0.0.1}"
-PORT="${PORT:-3000}"
+PORT="${PORT:-3001}"
 export HOST PORT
 BASE_URL="http://${HOST}:${PORT}"
 export PLAYWRIGHT_BASE_URL="${BASE_URL}"

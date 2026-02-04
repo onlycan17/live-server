@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test.describe("Real Camera Functionality", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("http://localhost:3000/real-camera-test.html");
+    await page.goto("http://localhost:3001/real-camera-test.html");
     await page.waitForLoadState("networkidle");
   });
 
@@ -59,12 +59,12 @@ test.describe("Real Camera Functionality", () => {
   });
 
   test("should show server health and connectivity", async ({ page }) => {
-    const response = await page.request.get("http://localhost:3000/health");
+    const response = await page.request.get("http://localhost:3001/health");
     expect(response.status()).toBe(200);
     const healthData = await response.json();
     expect(healthData.status).toBe("ok");
     console.log("🏥 Server health:", healthData);
-    const infoResponse = await page.request.get("http://localhost:3000/server-info");
+    const infoResponse = await page.request.get("http://localhost:3001/server-info");
     expect(infoResponse.status()).toBe(200);
     const serverInfo = await infoResponse.json();
     expect(serverInfo.status).toBe("ok");

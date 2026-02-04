@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("방송자 -> 시청자 스트리밍 연결", async ({ browser }) => {
   const broadcaster = await browser.newPage();
   const viewer = await browser.newPage();
-  const baseUrl = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+  const baseUrl = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3001";
 
   await broadcaster.goto(`${baseUrl}/broadcaster.html?camera=fake`);
 
