@@ -11,7 +11,7 @@
 
 ## 환경 변수
 
-- `PLAYWRIGHT_BASE_URL` (기본 `http://localhost:3000`)
+- `PLAYWRIGHT_BASE_URL` (기본 `http://localhost:3001`)
 - 브라우저 실행 경로가 필요하면 `PLAYWRIGHT_EXECUTABLE_PATH` 사용(`playwright.config.ts`)
 
 ## 이 디렉터리의 규칙(프로젝트 특화)

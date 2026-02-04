@@ -48,7 +48,7 @@
 
 ### 서버 기본
 
-- `PORT` (기본 3000, 숫자 아니면 즉시 실패) (`src/index.ts`)
+- `PORT` (기본 3001, 숫자 아니면 즉시 실패) (`src/index.ts`)
 - `HOST` (기본 localhost) (`src/index.ts`)
 - `WS_PATH` (기본 `/ws`) (`src/server/index.ts`)
 - `CORS_ORIGIN` (쉼표로 여러 개, 기본 `http://localhost:5173`) (`src/server/index.ts`)
@@ -72,7 +72,7 @@
 
 ### Playwright
 
-- `PLAYWRIGHT_BASE_URL` (기본 `http://localhost:3000`, 없으면 `scripts/run-playwright.sh`가 자동으로 서버를 띄우며 설정)
+- `PLAYWRIGHT_BASE_URL` (기본 `http://localhost:3001`, 없으면 `scripts/run-playwright.sh`가 자동으로 서버를 띄우며 설정)
 - `PLAYWRIGHT_EXECUTABLE_PATH` (브라우저 바이너리 경로 지정) (`playwright.config.ts`)
 
 ## 4) 프로젝트 구조(“작업대와 서랍”)
@@ -134,7 +134,7 @@
 
 ## 6) 테스트 가이드(“리허설 무대”)
 
-- E2E 기본 베이스 URL: `process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"` (`tests/playwright/*.spec.ts`)
+- E2E 기본 베이스 URL: `process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3001"` (`tests/playwright/*.spec.ts`)
 - 가짜 카메라: 방송자 페이지에 `?camera=fake`를 붙여 사용 (`docs/playwright-streaming-test.md`)
 - 원클릭 실행은 서버 로그를 `/tmp/playwright-server.log`에 남깁니다 (`scripts/run-playwright.sh`).
 

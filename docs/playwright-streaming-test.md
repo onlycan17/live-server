@@ -36,7 +36,7 @@ Playwright로 방송자와 시청자 화면을 동시에 열고, 실제 영상(�
 한 번에 “문 열고 조명 켜기”처럼 테스트를 돌리고 싶다면 아래를 사용합니다.
 
 - `npm run test:playwright:full`: 서버 빌드/실행 후 테스트까지 자동.
-- 기본 주소는 `http://127.0.0.1:3000`, 필요하면 `HOST`나 `PORT`를 바꿉니다.
+- 기본 주소는 `http://127.0.0.1:3001`, 필요하면 `HOST`나 `PORT`를 바꿉니다.
 - 예시: `HOST=127.0.0.1 PORT=3100 npm run test:playwright:full`
 - 서버가 안 켜졌다면 `/tmp/playwright-server.log`를 확인합니다.
 
@@ -44,9 +44,9 @@ Playwright로 방송자와 시청자 화면을 동시에 열고, 실제 영상(�
 
 Playwright MCP는 “리모컨”처럼 브라우저를 직접 눌러주는 방식입니다.
 
-1. 방송자 페이지(`http://localhost:3000/broadcaster.html?camera=fake`)를 열고 `방 만들기`를 누릅니다.
+1. 방송자 페이지(`http://localhost:3001/broadcaster.html?camera=fake`)를 열고 `방 만들기`를 누릅니다.
 2. 표시된 `방 ID`를 복사합니다.
-3. 시청자 페이지(`http://localhost:3000/viewer.html`)에서 방 ID를 입력하고 `입장`을 누릅니다.
+3. 시청자 페이지(`http://localhost:3001/viewer.html`)에서 방 ID를 입력하고 `입장`을 누릅니다.
 4. 방송자 페이지로 돌아와 `송출 시작`을 누릅니다.
 5. 시청자 상태가 “수신 완료!”로 바뀌면 성공입니다.
 

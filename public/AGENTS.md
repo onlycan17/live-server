@@ -23,6 +23,6 @@
 
 ## 빠른 검증(수동)
 
-- 방송자: `http://localhost:3000/broadcaster.html?camera=fake`
-- 시청자: `http://localhost:3000/viewer.html`
-- 서버 준비 확인: `http://localhost:3000/health`
+- 방송자: `http://localhost:3001/broadcaster.html?camera=fake`
+- 시청자: `http://localhost:3001/viewer.html`
+- 서버 준비 확인: `http://localhost:3001/health`

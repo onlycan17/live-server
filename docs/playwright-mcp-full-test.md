@@ -13,7 +13,7 @@ Playwright MCP를 리모컨처럼 써서 방송자/시청자 흐름이 **끝까�
 
 ## 환경
 
-- 기본 주소: `http://localhost:3000`
+- 기본 주소: `http://localhost:3001`
 - 카메라: `?camera=fake`로 가짜 영상 사용
 
 ## 계획

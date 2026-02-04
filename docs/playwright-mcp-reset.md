@@ -30,7 +30,7 @@ Playwright MCP가 꼬였을 때는 “전원 껐다 켜기”처럼 **지우고 
    - `npm run build`
    - `npm start`
 2. Playwright 테스트 실행
-   - `PLAYWRIGHT_BASE_URL=http://localhost:3000 npm run test:playwright`
+   - `PLAYWRIGHT_BASE_URL=http://localhost:3001 npm run test:playwright`
 
 ## 원클릭 실행
 
@@ -38,7 +38,7 @@ Playwright MCP가 꼬였을 때는 “전원 껐다 켜기”처럼 **지우고 
 
 - `npm run test:playwright:full`
 - 내부에서 서버를 켜고 준비 완료까지 기다린 뒤 테스트를 돌립니다.
-- 기본 주소는 `http://127.0.0.1:3000`이며, `HOST`/`PORT`로 변경합니다.
+- 기본 주소는 `http://127.0.0.1:3001`이며, `HOST`/`PORT`로 변경합니다.
 - 예시: `HOST=127.0.0.1 PORT=3100 npm run test:playwright:full`
 - 서버가 안 켜지면 `/tmp/playwright-server.log`를 확인합니다.
 
