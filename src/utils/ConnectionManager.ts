@@ -3,7 +3,7 @@
  * Handles WebSocket disconnections and automatic reconnection with state preservation
  */
 
-import { Logger, createRoomLogger } from "./Logger.js";
+import { Logger, createRoomLogger } from "./Logger";
 
 export interface ConnectionConfig {
   maxReconnectAttempts: number;
@@ -425,7 +425,7 @@ export class ConnectionManager {
 export function createRoomConnectionManager(
   userId: string,
   roomId: string,
-  wsUrl: string = "ws://localhost:3000/ws",
+  wsUrl: string = "ws://localhost:3001/ws",
   config?: Partial<ConnectionConfig>,
 ): ConnectionManager {
   const url = `${wsUrl}?userId=${userId}&roomId=${roomId}`;

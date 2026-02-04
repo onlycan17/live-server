@@ -3,7 +3,7 @@
  * Provides comprehensive error handling with retry logic for role switching operations
  */
 
-import { Logger, createComponentLogger } from "./Logger.js";
+import { Logger, createComponentLogger } from "./Logger";
 
 export interface ErrorContext {
   userId: string;

@@ -22,9 +22,11 @@ export async function createServer() {
     },
   });
 
+  const corsOriginConfig = resolveCorsOrigin(process.env.CORS_ORIGIN);
+
   // Register CORS plugin
   await server.register(cors, {
-    origin: process.env.CORS_ORIGIN?.split(",") || ["http://localhost:5173"],
+    origin: corsOriginConfig,
     credentials: true,
   });
 
@@ -73,4 +75,22 @@ export async function createServer() {
   console.log("📡 WebSocket server initialized at:", process.env.WS_PATH || "/ws");
 
   return server;
+}
+
+function resolveCorsOrigin(value: string | undefined): string[] | boolean {
+  if (!value) {
+    // When serving the public/ pages directly, allow same-origin by default.
+    // For separate frontends, set CORS_ORIGIN explicitly.
+    return true;
+  }
+
+  const trimmed = value.trim();
+  if (trimmed === "*") {
+    return true;
+  }
+
+  return trimmed
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 }

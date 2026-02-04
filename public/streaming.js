@@ -36,8 +36,10 @@ export function connectWebSocket({ maxRetries = 3, retryDelay = 1000 } = {}) {
     let retryCount = 0;
     let ws = null;
 
+    const wsProtocol = window.location.protocol === "https:" ? "wss" : "ws";
+
     function attemptConnection() {
-      ws = new WebSocket(`ws://${window.location.host}${WS_PATH}`);
+      ws = new WebSocket(`${wsProtocol}://${window.location.host}${WS_PATH}`);
 
       ws.addEventListener("open", () => {
         console.log("🔌 WebSocket connection established to:", ws.url);

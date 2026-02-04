@@ -25,13 +25,22 @@ export class MediasoupService {
     try {
       console.log(`🔄 Initializing ${this.workerCount} mediasoup workers...`);
 
+      const rtcMinPort = resolvePortNumber(process.env.MEDIASOUP_RTC_MIN_PORT, 10000);
+      const rtcMaxPort = resolvePortNumber(process.env.MEDIASOUP_RTC_MAX_PORT, 20000);
+
+      if (rtcMinPort > rtcMaxPort) {
+        throw new Error(
+          `Invalid mediasoup RTC port range: ${rtcMinPort} > ${rtcMaxPort} (MEDIASOUP_RTC_MIN_PORT/MEDIASOUP_RTC_MAX_PORT)`,
+        );
+      }
+
       // 워커 생성
       for (let i = 0; i < this.workerCount; i++) {
         const worker = await mediasoup.createWorker({
           logLevel: "warn",
           logTags: ["info"],
-          rtcMinPort: 10000,
-          rtcMaxPort: 20000,
+          rtcMinPort,
+          rtcMaxPort,
         });
 
         worker.on("died", () => {
@@ -104,19 +113,22 @@ export class MediasoupService {
         ],
       }));
 
+    const udpPort = resolveOptionalPortNumber(process.env.MEDIASOUP_WEBRTC_UDP_PORT);
+    const tcpPort = resolveOptionalPortNumber(process.env.MEDIASOUP_WEBRTC_TCP_PORT);
+
     const webRtcServer = await worker.createWebRtcServer({
       listenInfos: [
         {
           protocol: "udp",
           ip: "0.0.0.0",
           announcedIp: process.env.ANNOUNCED_IP || undefined,
-          port: 0,
+          port: udpPort ?? 0,
         },
         {
           protocol: "tcp",
           ip: "0.0.0.0",
           announcedIp: process.env.ANNOUNCED_IP || undefined,
-          port: 0,
+          port: tcpPort ?? 0,
         },
       ],
     });
@@ -251,4 +263,23 @@ export class MediasoupService {
       ),
     };
   }
+}
+
+function resolvePortNumber(value: string | undefined, fallback: number): number {
+  if (!value) {
+    return fallback;
+  }
+
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
+    throw new Error(`Invalid port value: ${value}`);
+  }
+  return parsed;
+}
+
+function resolveOptionalPortNumber(value: string | undefined): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+  return resolvePortNumber(value, 0);
 }

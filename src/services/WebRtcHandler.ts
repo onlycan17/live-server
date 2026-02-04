@@ -40,14 +40,7 @@ export class WebRtcHandler {
 
       // WebRTC Transport 생성
       const transport = await roomConfig.router.createWebRtcTransport({
-        listenInfos: [
-          {
-            protocol: "udp",
-            ip: "0.0.0.0",
-            announcedIp: process.env.ANNOUNCED_IP || undefined,
-            port: 0, // 자동 포트 할당
-          },
-        ],
+        webRtcServer: roomConfig.webrtcServer,
         enableUdp: true,
         enableTcp: true,
         preferUdp: true,
