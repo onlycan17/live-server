@@ -7,7 +7,7 @@ async function testRoomCreation() {
   console.log(`🏠 Using room ID: ${roomId}`);
 
   // Create first broadcaster (who creates the room)
-  const broadcaster1 = new WebSocket(`ws://localhost:3000/ws?userId=broadcaster1&roomId=${roomId}`);
+  const broadcaster1 = new WebSocket(`ws://localhost:3001/ws?userId=broadcaster1&roomId=${roomId}`);
 
   return new Promise((resolve, reject) => {
     let messages1 = [];
@@ -40,7 +40,7 @@ async function testRoomCreation() {
 
         // Create second broadcaster with the correct room ID
         const broadcaster2 = new WebSocket(
-          `ws://localhost:3000/ws?userId=broadcaster2&roomId=${message.roomId}`,
+          `ws://localhost:3001/ws?userId=broadcaster2&roomId=${message.roomId}`,
         );
 
         let messages2 = [];

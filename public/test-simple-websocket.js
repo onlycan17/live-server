@@ -2,7 +2,7 @@ const WebSocket = require("ws");
 
 console.log("🧪 Testing WebSocket connection to server...");
 
-const ws = new WebSocket("ws://localhost:3000/ws");
+const ws = new WebSocket("ws://localhost:3001/ws");
 
 ws.on("open", () => {
   console.log("✅ WebSocket connection established!");

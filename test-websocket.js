@@ -4,7 +4,7 @@ const WebSocket = require("ws");
 console.log("🧪 Starting WebSocket test...");
 
 // Test broadcaster
-const broadcasterWs = new WebSocket("ws://localhost:3000/ws");
+const broadcasterWs = new WebSocket("ws://localhost:3001/ws");
 
 broadcasterWs.on("open", () => {
   console.log("🎬 Broadcaster connected");
@@ -45,7 +45,7 @@ broadcasterWs.on("message", (data) => {
 });
 
 // Test viewer
-const viewerWs = new WebSocket("ws://localhost:3000/ws");
+const viewerWs = new WebSocket("ws://localhost:3001/ws");
 let roomIdFromBroadcaster = null;
 
 viewerWs.on("open", () => {

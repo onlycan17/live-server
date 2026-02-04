@@ -7,13 +7,13 @@ echo "🎥 Real Camera Test Script"
 echo "=========================="
 
 # Check if server is running
-if ! curl -s http://localhost:3000/health > /dev/null; then
+if ! curl -s http://localhost:3001/health > /dev/null; then
     echo "❌ Server is not running. Starting server..."
     npm start &
     sleep 5
     
     # Check again after starting
-    if ! curl -s http://localhost:3000/health > /dev/null; then
+if ! curl -s http://localhost:3001/health > /dev/null; then
         echo "❌ Failed to start server"
         exit 1
     fi
@@ -23,7 +23,7 @@ echo "✅ Server is running"
 
 # Check WebSocket connection
 echo "🔌 Testing WebSocket connection..."
-websocket_test=$(curl -s -I http://localhost:3000/ws | grep -i "upgrade")
+websocket_test=$(curl -s -I http://localhost:3001/ws | grep -i "upgrade")
 if [[ -n "$websocket_test" ]]; then
     echo "✅ WebSocket endpoint is available"
 else
@@ -32,25 +32,25 @@ fi
 
 # Check server info
 echo "📊 Getting server info..."
-server_info=$(curl -s http://localhost:3000/server-info)
+server_info=$(curl -s http://localhost:3001/server-info)
 echo "Server Info: $server_info"
 
 echo ""
 echo "🧪 Manual Testing Instructions:"
 echo "=============================="
-echo "1. Open http://localhost:3000/real-camera-test.html in your browser"
+echo "1. Open http://localhost:3001/real-camera-test.html in your browser"
 echo "2. Click 'Test Camera Permission' to verify camera access"
 echo "3. Click 'List Camera Devices' to see available cameras"
 echo "4. Click 'Create Room' to create a streaming room"
 echo "5. Click 'Start Real Stream' to test with actual camera feed"
 echo ""
 echo "🔧 For Broadcaster Testing:"
-echo "1. Open http://localhost:3000/broadcaster.html"
+echo "1. Open http://localhost:3001/broadcaster.html"
 echo "2. Use a real camera (not fake mode)"
 echo "3. Create a room and start broadcasting"
 echo ""
 echo "📺 For Viewer Testing:"
-echo "1. Open http://localhost:3000/viewer.html"
+echo "1. Open http://localhost:3001/viewer.html"
 echo "2. Enter the room ID from the broadcaster"
 echo "3. Watch the live stream"
 echo ""

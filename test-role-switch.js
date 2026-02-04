@@ -6,7 +6,7 @@ async function testRoleSwitching() {
   const roomId = `role-test-${Date.now()}`;
 
   // Create a client and initial room
-  const client = new WebSocket(`ws://localhost:3000/ws?userId=role-switcher&roomId=${roomId}`);
+  const client = new WebSocket(`ws://localhost:3001/ws?userId=role-switcher&roomId=${roomId}`);
 
   return new Promise((resolve, reject) => {
     let messages = [];

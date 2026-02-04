@@ -6,12 +6,12 @@ async function testMultiBroadcasterWithRoleChanges() {
   const roomId = `multi-role-test-${Date.now()}`;
 
   const broadcaster1 = new WebSocket(
-    `ws://localhost:3000/ws?userId=b1-${Date.now()}&roomId=${roomId}`,
+    `ws://localhost:3001/ws?userId=b1-${Date.now()}&roomId=${roomId}`,
   );
   const broadcaster2 = new WebSocket(
-    `ws://localhost:3000/ws?userId=b2-${Date.now()}&roomId=${roomId}`,
+    `ws://localhost:3001/ws?userId=b2-${Date.now()}&roomId=${roomId}`,
   );
-  const viewer1 = new WebSocket(`ws://localhost:3000/ws?userId=v1-${Date.now()}&roomId=${roomId}`);
+  const viewer1 = new WebSocket(`ws://localhost:3001/ws?userId=v1-${Date.now()}&roomId=${roomId}`);
 
   console.log("🏠 Using room ID:", roomId);
 

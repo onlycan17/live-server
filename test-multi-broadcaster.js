@@ -16,8 +16,8 @@ const http = require("http");
 
 class LiveStreamTest {
   constructor() {
-    this.serverUrl = "http://localhost:3000";
-    this.wsUrl = "ws://localhost:3000";
+    this.serverUrl = "http://localhost:3001";
+    this.wsUrl = "ws://localhost:3001";
     this.testResults = [];
     this.clients = new Map();
     this.rooms = new Map();

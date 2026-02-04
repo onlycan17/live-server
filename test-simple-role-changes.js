@@ -7,7 +7,7 @@ async function testMultiBroadcasterSimpleRoleChanges() {
 
   // Create first broadcaster (room creator)
   const broadcaster1 = new WebSocket(
-    `ws://localhost:3000/ws?userId=b1-${Date.now()}&roomId=${roomId}`,
+    `ws://localhost:3001/ws?userId=b1-${Date.now()}&roomId=${roomId}`,
   );
 
   return new Promise((resolve, reject) => {
@@ -38,7 +38,7 @@ async function testMultiBroadcasterSimpleRoleChanges() {
             // Join second broadcaster as viewer first
             setTimeout(() => {
               const broadcaster2 = new WebSocket(
-                `ws://localhost:3000/ws?userId=${b2UserId}&roomId=${message.roomId}`,
+                `ws://localhost:3001/ws?userId=${b2UserId}&roomId=${message.roomId}`,
               );
 
               broadcaster2.on("message", (data2) => {

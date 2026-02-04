@@ -3,7 +3,7 @@ const http = require("http");
 // Test if the WebSocket endpoint responds to HTTP requests
 const options = {
   hostname: "localhost",
-  port: 3000,
+  port: 3001,
   path: "/ws",
   method: "GET",
 };

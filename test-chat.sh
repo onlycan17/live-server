@@ -8,7 +8,7 @@ echo "====================================="
 
 # Check if server is running
 echo "🔍 Checking if server is running..."
-if curl -s http://localhost:3000/health > /dev/null; then
+if curl -s http://localhost:3001/health > /dev/null; then
     echo "✅ Server is running"
 else
     echo "❌ Server is not running. Starting server..."
@@ -18,7 +18,7 @@ else
     sleep 3
     
     # Check again
-    if curl -s http://localhost:3000/health > /dev/null; then
+if curl -s http://localhost:3001/health > /dev/null; then
         echo "✅ Server is now running"
     else
         echo "❌ Failed to start server"

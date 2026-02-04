@@ -1,6 +1,6 @@
 const WebSocket = require("ws");
 
-const ws = new WebSocket("ws://localhost:3000/ws?userId=testuser&roomId=testroom");
+const ws = new WebSocket("ws://localhost:3001/ws?userId=testuser&roomId=testroom");
 
 ws.on("open", function open() {
   console.log("✅ Connected!");
